@@ -90,6 +90,8 @@ const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
+const TEST = "test_"; // rehearsal name: never saved, never counted. Set to "" to remove it.
+const testButton = () => TEST ? `<button class="go" onclick="ballot(TEST)">Do a test run as ${TEST}</button>` : "";
 const demo = !DB_URL;
 const demoWarn = demo ? `<p class="warn">Demo mode: votes stay on this device. Add DB_URL before sharing.</p>` : "";
 const url = path => `${DB_URL.replace(/\/$/, "")}/gc2026/votes${path}.json`;
@@ -137,13 +139,14 @@ async function home() {
   const form = () => {
     render(header("The 2026 Group Chat Awards · one ballot each") + `
       <div class="card"><label for="who">Select your name</label>
-      <select id="who"><option value="">Who are you?</option>${ids.map(p => `<option value="${p}">${esc(name(p))}</option>`).join("")}</select>
+      <select id="who"><option value="">Who are you?</option>${ids.map(p => `<option value="${p}">${esc(name(p))}</option>`).join("")}${TEST ? `<option value="${TEST}">${TEST} (practice, not counted)</option>` : ""}</select>
       <button class="go" id="enter" disabled>Enter the gala</button></div>`);
     select = document.getElementById("who");
     const button = document.getElementById("enter");
     select.onchange = () => button.disabled = !select.value;
     button.onclick = async () => {
       const who = select.value;
+      if (who === TEST) return ballot(TEST);
       button.disabled = true;
       try {
         const votes = await load;
@@ -165,9 +168,10 @@ async function home() {
 
 function ballot(me) {
   const key = "gc-draft-" + me;
-  const d = store.get(key) || { stats: {}, awards: {}, notes: {} };
+  const testing = me === TEST;
+  const d = (!testing && store.get(key)) || { stats: {}, awards: {}, notes: {} };
   for (const p of ids) { d.stats[p] ||= {}; for (const [s] of STATS) d.stats[p][s] ??= 5; }
-  render(header(`Welcome, ${esc(name(me))}. Your ballot is secret until everyone votes.`) + `
+  render(header(`${testing ? "Practice ballot. Nothing here is saved or counted." : `Welcome, ${esc(name(me))}. Your ballot is secret until everyone votes.`}`) + `
     <h2>Part I · The Awards</h2>
     ${AWARDS.map(([a, title, tag]) => `<div class="card"><h3>${title}</h3><p>${tag}</p><div class="picks" data-a="${a}">
       ${ids.map(p => `<button type="button" data-p="${p}" aria-pressed="${d.awards[a] === p}">${esc(name(p))}</button>`).join("")}</div></div>`).join("")}
@@ -184,7 +188,7 @@ function ballot(me) {
     const left = AWARDS.filter(([a]) => !d.awards[a]).length;
     send.disabled = left > 0;
     send.textContent = left ? `${left} award${left > 1 ? "s" : ""} left to vote` : "Seal my ballot";
-    store.set(key, d);
+    if (!testing) store.set(key, d);
   };
   $app.onclick = e => {
     const b = e.target.closest(".picks button"); if (!b) return;
@@ -199,6 +203,7 @@ function ballot(me) {
     refresh();
   };
   send.onclick = async () => {
+    if (testing) return testReveal();
     send.disabled = true;
     try { await saveVote(me, d); store.set("gc-voted", me); home(); }
     catch { msg.textContent = "Couldn’t save. Either the connection dropped or this name already voted. Your answers are kept; reload to check."; send.disabled = false; }
@@ -213,6 +218,7 @@ function lobby(votes) {
   render(header("Your ballot is sealed ✉️") + `<div class="card">
     <h3>${ids.length - missing.length} of ${ids.length} ballots in</h3>
     <p>Waiting on ${missing.map(p => esc(name(p))).join(", ")}. Bully them politely.</p>
+    ${testButton()}
     <button class="go" onclick="home()">Check again</button>
     ${demo ? `<button class="go" id="switch">Demo: vote as someone else</button>` : ""}</div>`);
   if (demo) document.getElementById("switch").onclick = () => { store.set("gc-me", null); home(); };
@@ -234,7 +240,7 @@ function ceremony(votes) {
   };
   render(header("All ballots are in. Open the envelopes one at a time.") +
     AWARDS.map(([a, title, tag]) => `<button class="card env" data-a="${a}"><span class="seal">✉️</span><h3>${title}</h3><p>${tag}</p></button>`).join("") +
-    `<button class="go" id="wrapped">Reveal everyone’s Wrapped</button><div id="cards"></div>`);
+    `<button class="go" id="wrapped">Reveal everyone’s Wrapped</button><div id="cards"></div>` + testButton());
   $app.onclick = e => {
     const env = e.target.closest(".env");
     if (env && !env.classList.contains("open")) {
@@ -247,6 +253,22 @@ function ceremony(votes) {
   };
 }
 
+// Random ballots, for ?preview and test runs.
+function sampleVotes() {
+  const r = n => Math.floor(Math.random() * n);
+  return Object.fromEntries(ids.map(v => [v, {
+    stats: Object.fromEntries(ids.map(p => [p, Object.fromEntries(STATS.map(([s]) => [s, r(11)]))])),
+    awards: Object.fromEntries(AWARDS.map(([a]) => [a, ids[r(ids.length)]])),
+    notes: Object.fromEntries(ids.filter(p => p !== v).map(p => [p, "sample roast goes here"])),
+  }]));
+}
+function testReveal() {
+  $app.oninput = null;
+  ceremony(sampleVotes());
+  $app.querySelector(".go[onclick]")?.remove();
+  $app.insertAdjacentHTML("afterbegin", `<p class="warn">Test run: nothing was saved. This reveal uses random sample votes.</p><button class="go" onclick="ballot(TEST)">Run again</button><button class="go" onclick="home()">Back to start</button>`);
+}
+
 // ?test runs the tally check; ?preview shows the ceremony with random ballots.
 const q = new URLSearchParams(location.search);
 if (q.has("test")) {
@@ -255,12 +277,7 @@ if (q.has("test")) {
   const ok = t.stats.p0.yap.avg === 3 && t.stats.p0.yap.self === 10 && t.awards.goat.winners.join() === "p0,p1" && t.awards.cult.winners.length === 0;
   render(`<h2>Tally test: ${ok ? "PASS" : "FAIL"}</h2>`);
 } else if (q.has("preview")) {
-  const r = n => Math.floor(Math.random() * n);
-  ceremony(Object.fromEntries(ids.map(v => [v, {
-    stats: Object.fromEntries(ids.map(p => [p, Object.fromEntries(STATS.map(([s]) => [s, r(11)]))])),
-    awards: Object.fromEntries(AWARDS.map(([a]) => [a, ids[r(ids.length)]])),
-    notes: Object.fromEntries(ids.filter(p => p !== v).map(p => [p, "sample roast goes here"])),
-  }])));
+  ceremony(sampleVotes());
 } else home();
 </script>
 </body>
