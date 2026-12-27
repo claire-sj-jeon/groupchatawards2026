@@ -53,33 +53,34 @@ input[type=range]{width:100%;accent-color:var(--gold)}
 // ───── EDIT THESE TWO THINGS ─────
 const NAMES = ["Anna", "Claire", "Coco", "Sandra"];
 const DB_URL = "https://groupchatawards2026-default-rtdb.firebaseio.com"; // Firebase Realtime Database
+const REVEAL = false; // set to true (and push) when the ceremony is ready to be seen
 // ─────────────────────────────────
 
 const STATS = [ // id, title, low end, high end
-  ["yap", "Yap Meter", "silent observer", "human podcast"],
+  ["yap", "Talkative"],
   ["shy", "Shyness", "talks to strangers", "rehearses “here!”"],
-  ["drip", "Drip", "laundry day", "paparazzi ready"],
-  ["hype", "Hype-Friend Energy", "“ok.”", "would frame your receipt"],
-  ["conf", "Main Character Confidence", "background extra", "has a theme song"],
-  ["menace", "Menace Level", "angel", "banned in 3 chats"],
+  ["drip", "Style", "laundry day", "paparazzi ready"],
+  ["hype", "Supportive", "“ok.”", "would frame your receipt"],
+  ["conf", "Confidence", "background extra", "has a theme song"],
+  ["menace", "Threatening", "angel", "banned in 3 chats"],
   ["polite", "Politeness", "feral", "apologizes to chairs"],
-  ["brain", "Brain Buffering", "5G", "dial-up"],
+  ["brain", "Brain has Delayed Processing", "5G", "dial-up"],
   ["bold", "Boldness", "reads the reviews first", "“watch this”"],
-  ["advice", "Advice Quality", "do the opposite", "licensed by the universe"],
+  ["advice", "Good Advice"],
 ];
 const AWARDS = [ // id, title, tagline
-  ["overthink", "Chief Overthinking Officer", "Has drafted this reaction four times."],
-  ["texter", "The 3–5 Business Days Award", "Worst texter. Saw it. Loved it. Never replied."],
-  ["famous", "Accidentally Famous", "Most likely to go viral for something unexplainable."],
-  ["hunger", "Last Tribute Standing", "Most likely to survive the Hunger Games."],
-  ["sidequest", "Side Quest Champion", "Left for milk. Now owns a plant and knows the cashier’s life story."],
-  ["goat", "The Goat Farmer", "Will go fully offline and raise goats in the middle of nowhere."],
-  ["horror", "First to Go in a Horror Movie", "“Hello? Is someone there?”"],
-  ["omw", "“I’m 5 Minutes Away”", "Currently still in the shower."],
-  ["cult", "Charismatic Cult Leader", "And honestly, we’d join."],
-  ["scam", "A Scammer’s Dream Client", "Most likely to fall for a very polite email."],
+  ["overthink", "Biggest Overthinker", "Has filled out and deleted this form four times."],
+  ["texter", "Worst Texter", "Takes 3–5 business days to read a text. Takes 30–50 to reply."],
+  ["famous", "Accidental Celebrity", "Most likely to go famous for something unexplainable."],
+  ["hunger", "Most Likely to Survive the Hunger Games", "For any random reason whatsoever."],
+  ["sidequest", "Side Quest Champion", "Will go on an errand and end up listening to the cashier’s whole life story."],
+  ["goat", "Offline Forever", "Most likely to go fully offline (and raise goats in the middle of nowhere maybe)."],
+  ["horror", "First to Die in a Horror Movie", "“Hello? Is someone there?” type sh"],
+  ["omw", "Most Likely to Be Late", "Will text “I’m 5 minutes away” while still being in the shower."],
+  ["cult", "Charismatic Cult Leader", "And honestly, we’d join. (Most likely to become a cult leader.) The Geto Suguru of us."],
+  ["scam", "Most Likely to be Scammed", "Either believes in humanity way too much, or is naive."],
   ["influence", "Best Bad Influence", "Every terrible story starts with their “trust me”."],
-  ["lore", "Most Lore Dropped", "Casually mentions a whole second life in passing."],
+  ["lore", "Biggest Gossiper", "Will casually drop lore about a whole second life while getting In-N-Out."],
 ];
 
 const ids = NAMES.map((_, i) => "p" + i);
@@ -91,6 +92,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const TEST = "test_"; // rehearsal name: never saved, never counted. Set to "" to remove it.
+const thanks = `<div class="card"><h3>Thank you for voting!</h3><p>Claire will let yall know when everythings good to go.</p></div>`;
 const testButton = () => TEST ? `<button class="go" onclick="ballot(TEST)">Do a test run as ${TEST}</button>` : "";
 const demo = !DB_URL;
 const demoWarn = demo ? `<p class="warn">Demo mode: votes stay on this device. Add DB_URL before sharing.</p>` : "";
@@ -169,7 +171,8 @@ async function home() {
 function ballot(me) {
   const key = "gc-draft-" + me;
   const testing = me === TEST;
-  const d = (!testing && store.get(key)) || { stats: {}, awards: {}, notes: {} };
+  const d = (!testing && store.get(key)) || { stats: {}, awards: {} };
+  d.toasts ||= {}; d.roasts ||= {};
   for (const p of ids) { d.stats[p] ||= {}; for (const [s] of STATS) d.stats[p][s] ??= 5; }
   render(header(`${testing ? "Practice ballot. Nothing here is saved or counted." : `Welcome, ${esc(name(me))}. Your ballot is secret until everyone votes.`}`) + `
     <h2>Part I · The Awards</h2>
@@ -180,8 +183,8 @@ function ballot(me) {
     ${ids.map(p => `<div class="card"><h3>${p === me ? "You (be honest)" : esc(name(p))}</h3>
       ${STATS.map(([s, title, lo, hi]) => `<label class="stat"><span>${title}<b>${Number(d.stats[p][s])}</b></span>
         <input type="range" min="0" max="10" value="${Number(d.stats[p][s])}" data-p="${p}" data-s="${s}">
-        <small><i>${lo}</i><i>${hi}</i></small></label>`).join("")}
-      ${p === me ? "" : `<label class="stat">Toast or roast (read aloud, unsigned)<textarea maxlength="200" data-note="${p}">${esc(d.notes[p] || "")}</textarea></label>`}</div>`).join("")}
+        ${lo ? `<small><i>${lo}</i><i>${hi}</i></small>` : ""}</label>`).join("")}
+      ${p === me ? "" : [["toasts", "🥂 Toast (something nice)"], ["roasts", "🔥 Roast (something not)"]].map(([kind, label]) => `<label class="stat">${label}<textarea maxlength="200" data-kind="${kind}" data-note="${p}">${esc(d[kind][p] || "")}</textarea></label>`).join("")}</div>`).join("")}
     <button class="go" id="send">Seal my ballot</button><p class="sub" id="msg" role="status"></p>`);
 
   const refresh = () => {
@@ -199,7 +202,7 @@ function ballot(me) {
   $app.oninput = e => {
     const t = e.target;
     if (t.dataset.s) { d.stats[t.dataset.p][t.dataset.s] = +t.value; t.parentElement.querySelector("b").textContent = t.value; }
-    if (t.dataset.note) d.notes[t.dataset.note] = t.value;
+    if (t.dataset.note) d[t.dataset.kind][t.dataset.note] = t.value;
     refresh();
   };
   send.onclick = async () => {
@@ -213,15 +216,8 @@ function ballot(me) {
 
 function lobby(votes) {
   $app.onclick = $app.oninput = null;
-  const missing = ids.filter(p => !votes[p]);
-  if (!missing.length) return ceremony(votes);
-  render(header("Your ballot is sealed ✉️") + `<div class="card">
-    <h3>${ids.length - missing.length} of ${ids.length} ballots in</h3>
-    <p>Waiting on ${missing.map(p => esc(name(p))).join(", ")}. Bully them politely.</p>
-    ${testButton()}
-    <button class="go" onclick="home()">Check again</button>
-    ${demo ? `<button class="go" id="switch">Demo: vote as someone else</button>` : ""}</div>`);
-  if (demo) document.getElementById("switch").onclick = () => { store.set("gc-me", null); home(); };
+  if (REVEAL && ids.every(p => votes[p])) return ceremony(votes);
+  render(header("Your ballot is sealed ✉️") + thanks + testButton());
 }
 
 function ceremony(votes) {
@@ -231,12 +227,15 @@ function ceremony(votes) {
       .sort((a, b) => Math.abs(b.self - b.avg) - Math.abs(a.self - a.avg));
     const g = gaps[0];
     const trophies = AWARDS.filter(([a]) => awards[a].winners.includes(p)).map(x => x[1]);
-    const notes = ids.map(v => votes[v]?.notes?.[p]).filter(Boolean).sort();
+    const notes = (kind, title) => {
+      const list = ids.map(v => votes[v]?.[kind]?.[p]).filter(Boolean).sort();
+      return list.length ? `<p class="note"><b>${title}</b><br>${list.map(n => `“${esc(n)}”`).join("<br>")}</p>` : "";
+    };
     return `<div class="card"><h3>${esc(name(p))}’s 2026 Wrapped</h3>
       <p>🏆 ${trophies.join(" · ") || "Zero trophies. A mysterious, award-free legend."}</p>
       ${STATS.map(([s, title]) => { const x = stats[p][s]; return x.avg == null ? "" : `<div class="row"><div><span>${title}</span><b>${x.avg.toFixed(1)}</b></div><div class="bar"><i style="width:${Math.min(100, Math.max(0, x.avg * 10))}%"></i></div></div>`; }).join("")}
       ${g && Math.abs(g.self - g.avg) >= 2 ? `<p class="note">🔮 Delusion check: rated themself <b>${g.self}</b> on ${g.title}. The group says <b>${g.avg.toFixed(1)}</b>.</p>` : `<p class="note">🧘 Suspiciously self-aware.</p>`}
-      ${notes.map(n => `<p class="note">“${esc(n)}”</p>`).join("")}</div>`;
+      ${notes("toasts", "🥂 Toasts")}${notes("roasts", "🔥 Roasts")}</div>`;
   };
   render(header("All ballots are in. Open the envelopes one at a time.") +
     AWARDS.map(([a, title, tag]) => `<button class="card env" data-a="${a}"><span class="seal">✉️</span><h3>${title}</h3><p>${tag}</p></button>`).join("") +
@@ -259,14 +258,13 @@ function sampleVotes() {
   return Object.fromEntries(ids.map(v => [v, {
     stats: Object.fromEntries(ids.map(p => [p, Object.fromEntries(STATS.map(([s]) => [s, r(11)]))])),
     awards: Object.fromEntries(AWARDS.map(([a]) => [a, ids[r(ids.length)]])),
-    notes: Object.fromEntries(ids.filter(p => p !== v).map(p => [p, "sample roast goes here"])),
+    toasts: Object.fromEntries(ids.filter(p => p !== v).map(p => [p, "sample toast goes here"])),
+    roasts: Object.fromEntries(ids.filter(p => p !== v).map(p => [p, "sample roast goes here"])),
   }]));
 }
 function testReveal() {
-  $app.oninput = null;
-  ceremony(sampleVotes());
-  $app.querySelector(".go[onclick]")?.remove();
-  $app.insertAdjacentHTML("afterbegin", `<p class="warn">Test run: nothing was saved. This reveal uses random sample votes.</p><button class="go" onclick="ballot(TEST)">Run again</button><button class="go" onclick="home()">Back to start</button>`);
+  $app.onclick = $app.oninput = null;
+  render(header("Practice ballot sealed ✉️") + `<p class="warn">Test run: nothing was saved.</p>` + thanks + `<button class="go" onclick="ballot(TEST)">Run again</button><button class="go" onclick="home()">Back to start</button>`);
 }
 
 // ?test runs the tally check; ?preview shows the ceremony with random ballots.
