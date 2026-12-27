@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>basically all jones atp · 2026</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://groupchatawards2026-default-rtdb.firebaseio.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,500&family=Inter:wght@400;600&display=swap" media="print" onload="this.media='all'">
+<style>
+:root{--gold:#e9c77b;--dim:#9a93a8;--card:#17132299;--line:#e9c77b33}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;color:#f4efe6;font:16px/1.5 Inter,system-ui,sans-serif;
+  background:radial-gradient(80% 50% at 50% -5%,#4a3470 0,transparent 70%),#0b0912}
+main{max-width:560px;margin:auto;padding:40px 18px 80px}
+h1,h2,h3{font-family:"Playfair Display",Georgia,serif;text-align:center;line-height:1.15;margin:.3em 0}
+h1{text-wrap:balance;font-size:clamp(2.2rem,10vw,3.4rem);background:linear-gradient(100deg,#b88a3e,#fff0c4 45%,#b88a3e);-webkit-background-clip:text;color:transparent}
+h2{color:var(--gold);margin-top:1.6em}
+.sub{text-align:center;color:var(--dim);margin:0 0 24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin:16px 0}
+.card h3{margin:0 0 4px}
+.card p{margin:0 0 12px;color:var(--dim);text-align:center;font-size:.9rem}
+select,textarea,button{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--line);background:#0f0c18;padding:12px;width:100%}
+textarea{resize:vertical;min-height:60px}
+button{cursor:pointer}
+button.go{background:linear-gradient(100deg,#c99a4b,#f3dca0);color:#1a1206;font-weight:600;border:0;margin-top:16px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.picks button[aria-pressed=true]{background:var(--gold);color:#1a1206;font-weight:600}
+label.stat{display:block;margin:14px 0 0;font-size:.92rem}
+label.stat span{display:flex;justify-content:space-between;gap:8px}
+label.stat small{display:flex;justify-content:space-between;color:var(--dim);font-size:.72rem}
+input[type=range]{width:100%;accent-color:var(--gold)}
+.env{text-align:center;cursor:pointer;padding:30px 20px}
+.env .seal{font-size:2.4rem}
+.env.open{animation:pop .5s ease;border-color:var(--gold);box-shadow:0 0 40px #e9c77b33}
+.winner{font:900 2.4rem "Playfair Display",serif;color:var(--gold)}
+@keyframes pop{from{transform:scale(.92);opacity:.3}}
+.bar{height:8px;background:#ffffff14;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#8a63c9,#e9c77b)}
+.row{margin:10px 0;font-size:.9rem}
+.row div:first-child{display:flex;justify-content:space-between}
+.note{font-style:italic;text-align:center;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.warn{border:1px dashed #e98b7b;color:#ffc9bf;border-radius:12px;padding:10px;text-align:center;font-size:.85rem}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// ───── EDIT THESE TWO THINGS ─────
+const NAMES = ["Anna", "Claire", "Coco", "Sandra"];
+const DB_URL = "https://groupchatawards2026-default-rtdb.firebaseio.com"; // Firebase Realtime Database
+// ─────────────────────────────────
+
+const STATS = [ // id, title, low end, high end
+  ["yap", "Yap Meter", "silent observer", "human podcast"],
+  ["shy", "Shyness", "talks to strangers", "rehearses “here!”"],
+  ["drip", "Drip", "laundry day", "paparazzi ready"],
+  ["hype", "Hype-Friend Energy", "“ok.”", "would frame your receipt"],
+  ["conf", "Main Character Confidence", "background extra", "has a theme song"],
+  ["menace", "Menace Level", "angel", "banned in 3 chats"],
+  ["polite", "Politeness", "feral", "apologizes to chairs"],
+  ["brain", "Brain Buffering", "5G", "dial-up"],
+  ["bold", "Boldness", "reads the reviews first", "“watch this”"],
+  ["advice", "Advice Quality", "do the opposite", "licensed by the universe"],
+];
+const AWARDS = [ // id, title, tagline
+  ["overthink", "Chief Overthinking Officer", "Has drafted this reaction four times."],
+  ["texter", "The 3–5 Business Days Award", "Worst texter. Saw it. Loved it. Never replied."],
+  ["famous", "Accidentally Famous", "Most likely to go viral for something unexplainable."],
+  ["hunger", "Last Tribute Standing", "Most likely to survive the Hunger Games."],
+  ["sidequest", "Side Quest Champion", "Left for milk. Now owns a plant and knows the cashier’s life story."],
+  ["goat", "The Goat Farmer", "Will go fully offline and raise goats in the middle of nowhere."],
+  ["horror", "First to Go in a Horror Movie", "“Hello? Is someone there?”"],
+  ["omw", "“I’m 5 Minutes Away”", "Currently still in the shower."],
+  ["cult", "Charismatic Cult Leader", "And honestly, we’d join."],
+  ["scam", "A Scammer’s Dream Client", "Most likely to fall for a very polite email."],
+  ["influence", "Best Bad Influence", "Every terrible story starts with their “trust me”."],
+  ["lore", "Most Lore Dropped", "Casually mentions a whole second life in passing."],
+];
+
+const ids = NAMES.map((_, i) => "p" + i);
+const name = id => NAMES[ids.indexOf(id)] ?? "?";
+const $app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const demo = !DB_URL;
+const demoWarn = demo ? `<p class="warn">Demo mode: votes stay on this device. Add DB_URL before sharing.</p>` : "";
+const url = path => `${DB_URL.replace(/\/$/, "")}/gc2026/votes${path}.json`;
+
+async function loadVotes() {
+  if (demo) return store.get("gc-demo") || {};
+  const r = await fetch(url(""), { cache: "no-store", signal: AbortSignal.timeout?.(10000) });
+  if (!r.ok) throw Error(r.status);
+  return (await r.json()) || {};
+}
+async function saveVote(who, ballot) {
+  if (demo) return store.set("gc-demo", { ...store.get("gc-demo"), [who]: ballot });
+  const r = await fetch(url("/" + who), { method: "PUT", body: JSON.stringify(ballot) });
+  if (!r.ok) throw Error(r.status);
+}
+
+// Pure tally: friends' average, self score, award winners (ties share).
+function tally(votes) {
+  const stats = {}, awards = {};
+  for (const p of ids) {
+    stats[p] = {};
+    for (const [s] of STATS) {
+      const others = ids.filter(v => v !== p).map(v => votes[v]?.stats?.[p]?.[s]).filter(n => n != null).map(Number);
+      const self = votes[p]?.stats?.[p]?.[s];
+      stats[p][s] = { avg: others.length ? others.reduce((a, b) => a + b, 0) / others.length : null, self: self == null ? null : Number(self) };
+    }
+  }
+  for (const [a] of AWARDS) {
+    const n = ids.map(p => ids.filter(v => votes[v]?.awards?.[a] === p).length);
+    const max = Math.max(...n);
+    awards[a] = { winners: max ? ids.filter((_, i) => n[i] === max) : [], count: max };
+  }
+  return { stats, awards };
+}
+
+function render(html) { $app.innerHTML = html; scrollTo(0, 0); }
+const header = sub => `<h1>basically all jones atp</h1><p class="sub">${sub}</p>${demoWarn}`;
+
+// The page draws first; votes load behind it, so there is no waiting screen.
+async function home() {
+  const me = store.get("gc-me"), voted = me && store.get("gc-voted") === me;
+  const load = loadVotes();
+  let select; // the name picker, while it is on screen
+  const fail = () => render(header("The 2026 Group Chat Awards") + `<p class="warn">Couldn’t reach the ballot box. Check your connection (or the DB_URL and rules).</p><button class="go" onclick="home()">Try again</button>`);
+  const form = () => {
+    render(header("The 2026 Group Chat Awards · one ballot each") + `
+      <div class="card"><label for="who">Select your name</label>
+      <select id="who"><option value="">Who are you?</option>${ids.map(p => `<option value="${p}">${esc(name(p))}</option>`).join("")}</select>
+      <button class="go" id="enter" disabled>Enter the gala</button></div>`);
+    select = document.getElementById("who");
+    const button = document.getElementById("enter");
+    select.onchange = () => button.disabled = !select.value;
+    button.onclick = async () => {
+      const who = select.value;
+      button.disabled = true;
+      try {
+        const votes = await load;
+        if (!button.isConnected) return;
+        store.set("gc-me", who);
+        votes[who] ? lobby(votes) : ballot(who);
+      } catch { fail(); }
+    };
+  };
+  $app.onclick = $app.oninput = null;
+  voted ? render(header("Your ballot is sealed ✉️")) : form();
+  let votes;
+  try { votes = await load; } catch { return fail(); }
+  if (select && !select.isConnected) return; // already moved on
+  if (me && votes[me]) return lobby(votes);
+  if (!select) form();
+  for (const o of select.options) if (votes[o.value]) o.textContent += " (voted ✓)";
+}
+
+function ballot(me) {
+  const key = "gc-draft-" + me;
+  const d = store.get(key) || { stats: {}, awards: {}, notes: {} };
+  for (const p of ids) { d.stats[p] ||= {}; for (const [s] of STATS) d.stats[p][s] ??= 5; }
+  render(header(`Welcome, ${esc(name(me))}. Your ballot is secret until everyone votes.`) + `
+    <h2>Part I · The Awards</h2>
+    ${AWARDS.map(([a, title, tag]) => `<div class="card"><h3>${title}</h3><p>${tag}</p><div class="picks" data-a="${a}">
+      ${ids.map(p => `<button type="button" data-p="${p}" aria-pressed="${d.awards[a] === p}">${esc(name(p))}</button>`).join("")}</div></div>`).join("")}
+    <h2>Part II · The Stats</h2>
+    <p class="sub">Rate everyone, yourself included. Your self-rating gets compared to what the others said. 👀</p>
+    ${ids.map(p => `<div class="card"><h3>${p === me ? "You (be honest)" : esc(name(p))}</h3>
+      ${STATS.map(([s, title, lo, hi]) => `<label class="stat"><span>${title}<b>${Number(d.stats[p][s])}</b></span>
+        <input type="range" min="0" max="10" value="${Number(d.stats[p][s])}" data-p="${p}" data-s="${s}">
+        <small><i>${lo}</i><i>${hi}</i></small></label>`).join("")}
+      ${p === me ? "" : `<label class="stat">Toast or roast (read aloud, unsigned)<textarea maxlength="200" data-note="${p}">${esc(d.notes[p] || "")}</textarea></label>`}</div>`).join("")}
+    <button class="go" id="send">Seal my ballot</button><p class="sub" id="msg" role="status"></p>`);
+
+  const refresh = () => {
+    const left = AWARDS.filter(([a]) => !d.awards[a]).length;
+    send.disabled = left > 0;
+    send.textContent = left ? `${left} award${left > 1 ? "s" : ""} left to vote` : "Seal my ballot";
+    store.set(key, d);
+  };
+  $app.onclick = e => {
+    const b = e.target.closest(".picks button"); if (!b) return;
+    d.awards[b.parentElement.dataset.a] = b.dataset.p;
+    for (const x of b.parentElement.children) x.setAttribute("aria-pressed", x === b);
+    refresh();
+  };
+  $app.oninput = e => {
+    const t = e.target;
+    if (t.dataset.s) { d.stats[t.dataset.p][t.dataset.s] = +t.value; t.parentElement.querySelector("b").textContent = t.value; }
+    if (t.dataset.note) d.notes[t.dataset.note] = t.value;
+    refresh();
+  };
+  send.onclick = async () => {
+    send.disabled = true;
+    try { await saveVote(me, d); store.set("gc-voted", me); home(); }
+    catch { msg.textContent = "Couldn’t save. Either the connection dropped or this name already voted. Your answers are kept; reload to check."; send.disabled = false; }
+  };
+  refresh();
+}
+
+function lobby(votes) {
+  $app.onclick = $app.oninput = null;
+  const missing = ids.filter(p => !votes[p]);
+  if (!missing.length) return ceremony(votes);
+  render(header("Your ballot is sealed ✉️") + `<div class="card">
+    <h3>${ids.length - missing.length} of ${ids.length} ballots in</h3>
+    <p>Waiting on ${missing.map(p => esc(name(p))).join(", ")}. Bully them politely.</p>
+    <button class="go" onclick="home()">Check again</button>
+    ${demo ? `<button class="go" id="switch">Demo: vote as someone else</button>` : ""}</div>`);
+  if (demo) document.getElementById("switch").onclick = () => { store.set("gc-me", null); home(); };
+}
+
+function ceremony(votes) {
+  const { stats, awards } = tally(votes);
+  const card = p => {
+    const gaps = STATS.map(([s, title]) => ({ title, ...stats[p][s] })).filter(x => x.avg != null && x.self != null)
+      .sort((a, b) => Math.abs(b.self - b.avg) - Math.abs(a.self - a.avg));
+    const g = gaps[0];
+    const trophies = AWARDS.filter(([a]) => awards[a].winners.includes(p)).map(x => x[1]);
+    const notes = ids.map(v => votes[v]?.notes?.[p]).filter(Boolean).sort();
+    return `<div class="card"><h3>${esc(name(p))}’s 2026 Wrapped</h3>
+      <p>🏆 ${trophies.join(" · ") || "Zero trophies. A mysterious, award-free legend."}</p>
+      ${STATS.map(([s, title]) => { const x = stats[p][s]; return x.avg == null ? "" : `<div class="row"><div><span>${title}</span><b>${x.avg.toFixed(1)}</b></div><div class="bar"><i style="width:${Math.min(100, Math.max(0, x.avg * 10))}%"></i></div></div>`; }).join("")}
+      ${g && Math.abs(g.self - g.avg) >= 2 ? `<p class="note">🔮 Delusion check: rated themself <b>${g.self}</b> on ${g.title}. The group says <b>${g.avg.toFixed(1)}</b>.</p>` : `<p class="note">🧘 Suspiciously self-aware.</p>`}
+      ${notes.map(n => `<p class="note">“${esc(n)}”</p>`).join("")}</div>`;
+  };
+  render(header("All ballots are in. Open the envelopes one at a time.") +
+    AWARDS.map(([a, title, tag]) => `<button class="card env" data-a="${a}"><span class="seal">✉️</span><h3>${title}</h3><p>${tag}</p></button>`).join("") +
+    `<button class="go" id="wrapped">Reveal everyone’s Wrapped</button><div id="cards"></div>`);
+  $app.onclick = e => {
+    const env = e.target.closest(".env");
+    if (env && !env.classList.contains("open")) {
+      const w = awards[env.dataset.a];
+      env.classList.add("open");
+      env.querySelector(".seal").remove();
+      env.insertAdjacentHTML("beforeend", `<div class="winner">${w.winners.map(p => esc(name(p))).join(" & ") || "Nobody"}</div><small>${w.count} of ${ids.length} votes${w.winners.length > 1 ? " · tie" : ""}</small>`);
+    }
+    if (e.target.id === "wrapped") { document.getElementById("cards").innerHTML = ids.map(card).join(""); e.target.remove(); }
+  };
+}
+
+// ?test runs the tally check; ?preview shows the ceremony with random ballots.
+const q = new URLSearchParams(location.search);
+if (q.has("test")) {
+  const v = { p0: { stats: { p0: { yap: 10 } }, awards: { goat: "p1" } }, p1: { stats: { p0: { yap: 2 } }, awards: { goat: "p0" } }, p2: { stats: { p0: { yap: 4 } } } };
+  const t = tally(v);
+  const ok = t.stats.p0.yap.avg === 3 && t.stats.p0.yap.self === 10 && t.awards.goat.winners.join() === "p0,p1" && t.awards.cult.winners.length === 0;
+  render(`<h2>Tally test: ${ok ? "PASS" : "FAIL"}</h2>`);
+} else if (q.has("preview")) {
+  const r = n => Math.floor(Math.random() * n);
+  ceremony(Object.fromEntries(ids.map(v => [v, {
+    stats: Object.fromEntries(ids.map(p => [p, Object.fromEntries(STATS.map(([s]) => [s, r(11)]))])),
+    awards: Object.fromEntries(AWARDS.map(([a]) => [a, ids[r(ids.length)]])),
+    notes: Object.fromEntries(ids.filter(p => p !== v).map(p => [p, "sample roast goes here"])),
+  }])));
+} else home();
+</script>
+</body>
+</html>
